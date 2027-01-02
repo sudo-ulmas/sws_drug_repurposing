@@ -20,34 +20,53 @@ The counts file names genes as Ensembl IDs and numbers its columns 1 to 12 with 
 - PCA on log2 counts per million of the 500 most variable genes.
 - Differential expression with PyDESeq2. Both cell types together, design ~cell_type + genotype, and the EC samples alone, design ~genotype.
 - Genes called changed at an adjusted p-value under 0.05 and a log2 fold change beyond 1 either way.
+- Changed genes with a zero count beside 100 or more reads within a single group of three EC samples removed as artefacts, along with the remaining 7SL RNA rows. See Results for why.
 - Pathways for the EC gene lists with Enrichr, on KEGG and Reactome.
-- Drug search with SigCom LINCS, against the LINCS L1000 chemical perturbations, run twice: the strongest raised and lowered EC genes by adjusted p-value, 146 and 149 names in the first run, of which the site recognised 142 and 139, and 246 and 248 names in the second, of which it recognised 236 and 234.
+- Drug search with SigCom LINCS, against the LINCS L1000 chemical perturbations, run three times, on the 100, 150 and 250 strongest raised and lowered EC genes by adjusted p-value. Ensembl IDs without a symbol were left out, since the site matches symbols only.
 
 ## Results
 
 - The PCA separates samples by cell type first, and within EC by genotype, so the groups behave as expected (figures/pca.png).
-- Both cell types together: 119 genes change, 80 raised and 39 lowered. ANGPT2 is raised about 3.8 times (log2 fold change 1.94, adjusted p-value 0.014), which reproduces the paper's own finding, and the strongest change is VGLL3, about 9 times up (log2 fold change 3.22). The volcano plot marks both (figures/volcano.png).
-- EC samples alone: 827 genes change, 433 raised and 394 lowered. ANGPT2 is raised about 9 times here (log2 fold change 3.17, adjusted p-value 0.00008). RCAN1, also reported by the paper, does not pass in this reanalysis (log2 fold change -1.07, adjusted p-value 0.41).
-- Two 7SL RNA genes came out about 29 log2 units down with very small p-values. 7SL RNA is part of the signal recognition particle and is carried over from library preparation rather than regulated, so both rows were dropped before the pathway and drug steps.
-- Pathways, raised genes: extracellular matrix, vascular and blood-brain-barrier transport, PI3K-Akt signalling (ANGPT2, FLT1, ANGPT1, KIT, IGF1R) and axon guidance.
-- Pathways, lowered genes: interferon alpha and beta signalling (adjusted p-value about 1e-6) and cholesterol biosynthesis.
+- Both cell types together: 119 genes change, 80 raised and 39 lowered. ANGPT2 is raised about 3.8 times (log2 fold change 1.94, adjusted p-value 0.014), which reproduces the paper's own finding.
+- EC samples alone, the main comparison: 829 genes pass the cut-offs, and 817 remain after the artefact removal below, 427 raised and 390 lowered. ANGPT2 is raised about 9 times (log2 fold change 3.17, adjusted p-value 0.00008). RCAN1, also reported by the paper, does not pass in this reanalysis (log2 fold change -1.07, adjusted p-value 0.41). The volcano plot marks both (figures/volcano.png).
+
+### Genes removed as artefacts
+
+Sorting by fold change put the largest drops near 29 log2 units, which would mean a gene falling to roughly one five-hundred-millionth of its normal level. Reading the raw counts showed why: these genes have thousands of reads in one sample and exactly zero in another sample of the same group, such as RHOB with 37,603 reads in one HUVEC sample and none in its two replicates. Three samples in a group are the same cells treated the same way, so the mutation cannot produce that.
+
+Flagging every gene with both a zero and 100 or more reads anywhere in the six EC samples catches 465 genes, including 28 of the raised and 11 of the lowered set, so the pattern reaches the genes at the top of the list. That rule is too wide to remove genes by, since a gene genuinely switched off by the mutation shows zeros too. Looking inside each group of three separates the two cases: within one group a zero beside thousands of reads cannot be the mutation, while a gene switched off by the mutation is off consistently across a whole group. Eleven changed genes fail that narrower test and were removed; the remaining 7SL RNA rows were removed as well, since 7SL is carried over from library preparation rather than regulated.
+
+The authors built their count matrix with StringTie and Ballgown. StringTie assembles transcripts for each sample separately, so a gene present in one sample may be absent in another and appear as a zero count. That matches the pattern seen here.
+
+Three genes pass the within-group test but are unlikely to be real: SF3B5, TMEM203 and NRARP are flatly zero across one whole group. SF3B5 is a core spliceosome component, which a living cell cannot do without, so these are probably the same artefact on a group-wide scale. They are kept in the gene count and noted here rather than removed, since the test for them is plausibility rather than a rule the data defines.
+
+### Pathways
+
+- Raised genes: PI3K-Akt signalling (adjusted p-value 0.016, 20 of 354 genes), basal cell carcinoma, extracellular matrix organisation, Ras signalling and axon guidance.
+- Lowered genes: interferon alpha and beta signalling (adjusted p-value 9e-7, 13 of 72 genes), wider interferon and cytokine signalling, cholesterol and steroid biosynthesis, and cell adhesion molecules.
+
+Removing the artefact genes moved these adjusted p-values only in the third decimal, so the pathway result does not depend on them.
 
 ## Drug candidates
 
-The 100 strongest reversing signatures were kept from each run. A reversing signature is one that moves the raised genes down and the lowered genes up. The summed z-scores run from -9.39 to -7.14 in the first run and from -10.05 to -7.80 in the second.
+The 100 strongest reversing signatures were kept from each of the three runs. A reversing signature is one that moves the raised genes down and the lowered genes up. The summed z-scores run from -9.22 to -6.78 in the 100-gene run, -9.39 to -7.14 at 150, and -10.14 to -7.82 at 250.
 
-- Lapatinib, an EGFR and HER2 inhibitor, is rank 1 in both runs, and the only compound at the top of both.
-- 41 compounds appear in both lists of 100. Three classes hold across both cuts: EGFR and HER2 inhibitors (lapatinib, AV-412 and afatinib in both, with WZ-3146 in the first run and BIBU-1361 in the second), MEK and BRAF inhibitors (LGX-818, selumetinib, PD-0325901) and topoisomerase poisons.
-- PI3K inhibitors appear in both runs as different compounds: pilaralisib at rank 40 in the first, alpelisib at 91 and GSK-2636771 at 100 in the second. PI3K-Akt is the pathway the raised genes point at, so the class holds although no single drug does.
-- The second run adds VEGFR inhibitors, which the first has none of: SU-014813 at rank 5, cediranib at 21 and axitinib at 52. They act on a receptor that drives new vessel formation, which makes them worth noting in a vessel disease.
-- Only two signatures in either run come from endothelial cells, both HUVEC, and both rise in the second run: D-4476, a casein kinase 1 inhibitor, to rank 15, and the uncharacterised compound BRD-A92800748 to 33.
-- Two checks came out negative in both runs. No mTOR inhibitor such as sirolimus, and no PKC inhibitor, appears anywhere in either list, although sirolimus has been tried in Sturge-Weber trials and a PKC inhibitor lowered ANGPT2 in the source paper. This reanalysis recovers neither.
-- Much of the second run's top is general cytotoxic drugs: gemcitabine, camptothecin, paclitaxel, etoposide, mitoxantrone, daunorubicin and temozolomide. A strong disease signature often matches the signatures of stressed or dying cells, so these are more likely a nonspecific match than a real reversal.
-- Nothing in either list passes a Bonferroni correction on both the raised and the lowered side, so these are rankings rather than significant hits.
+- **Lapatinib, an EGFR and HER2 inhibitor, is rank 1 in all three runs**, and in the 250-gene run it appears twice, at 1 and 76, from two different cell lines. It is the only compound at the top of every cut.
+- Ten compounds appear in all three lists of 100: lapatinib, AV-412, AZ-960, BRD-K91946056, MG-132, QL-XI-92, R-547, cytisine, geldanamycin and paclitaxel.
+- **PI3K inhibitors appear in every run as different compounds**: palomid-529 at rank 72 in the 100-gene run, pilaralisib at 40 at 150, and alpelisib at 83 with GSK-2636771 at 87 at 250. PI3K-Akt is the pathway the raised genes point at, so the class holds although no single drug does. This is the one result where the drug search and the pathway analysis agree.
+- EGFR and HER2 inhibitors recur beyond lapatinib: AV-412 in all three runs, afatinib at 150 and twice at 250, WZ-3146 at 150 and BIBU-1361 at 250.
+- MEK and BRAF inhibitors recur at the larger cuts: LGX-818 at 51 and 18, selumetinib at 57 and 31, PD-0325901 at 86 and twice at 250.
+- The 250-gene run adds VEGFR inhibitors, which the smaller cuts lack: SU-014813 at rank 5, cediranib at 37 and axitinib at 62. They act on a receptor that drives new vessel formation, which makes them worth noting in a vessel disease.
+- Few signatures come from endothelial cells, and which ones rank depends on the cut: tioconazole at 10, PF-03758309 at 20 and bicalutamide at 31 in the 100-gene run, and D-4476, a casein kinase 1 inhibitor, with the uncharacterised compound BRD-A92800748 at 67 and 44 at 150, rising to 15 and 27 at 250.
+- The drugs tried or implicated in Sturge-Weber do appear, but weakly. Palomid-529, an mTOR inhibitor, ranks 72 in the 100-gene run, and midostaurin, which acts on the PKC family, ranks 76. Sirolimus itself appears nowhere. Since sirolimus has been tried in Sturge-Weber trials and a PKC inhibitor lowered ANGPT2 in the source paper, this is a weak recovery of both classes rather than a confirmation.
+- Much of the 250-gene run's top is general cytotoxic drugs: gemcitabine, camptothecin, paclitaxel, etoposide, mitoxantrone, daunorubicin and temozolomide. A strong disease signature often matches the signatures of stressed or dying cells, so these are more likely a nonspecific match than a real reversal.
+- Nothing passes a Bonferroni correction on both the raised and the lowered side, so these are rankings rather than significant hits. Lapatinib comes closest: in the 250-gene run it clears Bonferroni on the lowered side at 3e-5, while failing on the raised side.
+
+All three runs were repeated on the cleaned gene lists after the artefact removal. The 100-gene result was unchanged position for position, and lapatinib stayed first in all three, so the drug ranking does not rest on the removed genes.
 
 ## Limits
 
-Three samples per group. The cells are engineered lines rather than patient tissue, so these are the mutation's effects in culture. The drug signatures come mostly from cancer cell lines at high doses, so any candidate is a lead for a laboratory to test, not evidence that a drug works.
+Three samples per group. The cells are engineered lines rather than patient tissue, so these are the mutation's effects in culture. The drug signatures come mostly from cancer cell lines at high doses, so any candidate is a lead for a laboratory to test, not evidence that a drug works. The count matrix is the authors' own, built with StringTie, whose per-sample assembly produced the artefact genes described above; starting from the raw reads with a single reference annotation would avoid that class of error.
 
 ## How to run
 
